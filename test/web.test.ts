@@ -63,6 +63,25 @@ describe("the inbox", () => {
         expect((await w.call(ANON, "listTickets")).status).toBe(401);
     });
 
+    it("lets admins give an account holidays in Settings", async () => {
+        const w = await world();
+        const b = new Browser(w.app);
+        await signIn(b, w, "UADMIN001");
+        const r = await b.act(
+            "updateAccount",
+            {
+                account: String(w.acme),
+                hours: "Mon-Fri 09:00-17:00 Europe/Berlin",
+                holidays: "2026-12-25",
+            },
+            "/settings",
+        );
+        expect(r.status).toBe(303);
+        await b.get("/settings");
+        expect(b.lastHtml).toContain("Mon-Fri 09:00-17:00 Europe/Berlin, 1 holiday</td>");
+        expect(b.lastHtml).toContain('name="holidays" value="2026-12-25"');
+    });
+
     it("signs people out everywhere when they are deactivated, and keeps one admin", async () => {
         const w = await world();
         const b = new Browser(w.app);

@@ -1,6 +1,7 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { BackupError, backup, inspect, restore, takeLease } from "../src/backup.ts";
 import { Db } from "../src/db.ts";
@@ -25,6 +26,22 @@ describe("backups", () => {
         const back = new Db(path);
         expect(back.all("SELECT name FROM accounts")).toEqual([{ name: "Acme" }]);
         back.close();
+    });
+
+    it("gain the holidays column when opened, keeping their accounts", () => {
+        const dir = mkdtempSync(join(tmpdir(), "owlbox-backup-"));
+        const path = join(dir, "owlbox.db");
+        const old = new DatabaseSync(path);
+        old.exec(`CREATE TABLE accounts (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            first_response_minutes INTEGER, resolution_minutes INTEGER, hours TEXT, created_at INTEGER NOT NULL);
+            INSERT INTO accounts (name, hours, created_at) VALUES ('Acme', 'Mon-Fri 09:00-17:00 UTC', 1);`);
+        old.close();
+        const db = new Db(path);
+        expect(db.all("SELECT name, hours, holidays FROM accounts")).toEqual([
+            { name: "Acme", hours: "Mon-Fri 09:00-17:00 UTC", holidays: null },
+        ]);
+        db.close();
+        new Db(path).close();
     });
 
     it("recognise files that are not owlbox databases", () => {

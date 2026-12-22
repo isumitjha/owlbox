@@ -22,6 +22,7 @@ export interface AccountJson {
     firstResponseMinutes: number | null;
     resolutionMinutes: number | null;
     hours: string;
+    holidays: string[];
     channels: number;
     openTickets: number;
 }
@@ -509,6 +510,12 @@ export function settingsPage(c: Chrome, d: SettingsData): string {
             a?.hours ?? "24/7",
             new Html('placeholder="Mon-Fri 09:00-17:00 Europe/Berlin"'),
         ),
+        field(
+            "Holidays",
+            "holidays",
+            a ? a.holidays.join(", ") : "",
+            new Html('placeholder="2026-12-25, 2026-12-26"'),
+        ),
     ];
     return layout(
         "Settings",
@@ -556,7 +563,7 @@ export function settingsPage(c: Chrome, d: SettingsData): string {
                 ${d.accounts.map(
                     (a) => html`<tr><td><details><summary>${a.name}</summary>
                     ${opForm(c, "updateAccount", [hidden("account", a.id), ...accountFields(a)], "Save", { back, cls: "grid-form" })}</details></td>
-                    <td>${a.firstResponseMinutes ?? "none"}</td><td>${a.resolutionMinutes ?? "none"}</td><td>${a.hours}</td><td>${a.channels}</td><td>${a.openTickets}</td></tr>`,
+                    <td>${a.firstResponseMinutes ?? "none"}</td><td>${a.resolutionMinutes ?? "none"}</td><td>${a.hours}${a.holidays.length ? `, ${a.holidays.length} ${a.holidays.length === 1 ? "holiday" : "holidays"}` : ""}</td><td>${a.channels}</td><td>${a.openTickets}</td></tr>`,
                 )}</table>`
                     : html`<p class="muted">No accounts yet.</p>`
             }

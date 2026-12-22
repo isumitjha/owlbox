@@ -27,10 +27,11 @@ import {
     formatHours,
     HoursError,
     MINUTE,
+    parseHolidays,
     parseHours,
     validTimeZone,
 } from "./sla.ts";
-import type { AccountRow } from "./tickets.ts";
+import { type AccountRow, accountHours } from "./tickets.ts";
 
 // --- accounts --------------------------------------------------------------------------------
 
@@ -41,6 +42,7 @@ function accountJson(a: AccountRow & { channels?: number; open?: number }) {
         firstResponseMinutes: a.first_response_minutes,
         resolutionMinutes: a.resolution_minutes,
         hours: a.hours ?? "24/7",
+        holidays: a.holidays ? a.holidays.split(",") : [],
         channels: a.channels ?? 0,
         openTickets: a.open ?? 0,
         createdAt: iso(a.created_at) as string,
@@ -57,17 +59,31 @@ function hours(value: unknown): string | null {
     }
 }
 
+function holidays(value: unknown): string | null {
+    try {
+        return parseHolidays(String(value)).join(",") || null;
+    } catch (err) {
+        if (err instanceof HoursError) throw badRequest(err.message);
+        throw err;
+    }
+}
+
 /** A target in minutes; 0 removes it. */
 const minutes = (value: unknown) => (Number(value) > 0 ? Number(value) : null);
 
-type Targets = Pick<AccountRow, "first_response_minutes" | "resolution_minutes" | "hours">;
+type Targets = Pick<
+    AccountRow,
+    "first_response_minutes" | "resolution_minutes" | "hours" | "holidays"
+>;
 
 /**
  * Refuses targets that the business hours can't hold within a year: no ticket could ever get
  * that deadline. (Deadlines are looked for up to 400 days ahead, more than a year from any day.)
  */
 function checkTargets(ctx: Ctx, a: Targets): void {
-    const h = a.hours === null ? null : parseHours(a.hours);
+    if (a.hours === null && a.holidays !== null)
+        throw badRequest("holidays need business hours: a 24/7 clock never stops");
+    const h = accountHours(a);
     if (h === null) return;
     const year = businessTimeBetween(ctx.now(), ctx.now() + 365 * DAY, h);
     const targets = [
@@ -111,16 +127,18 @@ export function createAccount(ctx: Ctx, v: Viewer, p: P) {
         first_response_minutes: minutes(p.firstResponseMinutes),
         resolution_minutes: minutes(p.resolutionMinutes),
         hours: p.hours === undefined ? null : hours(p.hours),
+        holidays: p.holidays === undefined ? null : holidays(p.holidays),
     };
     checkTargets(ctx, targets);
     const { id } = ctx.db.run(
-        `INSERT INTO accounts (name, first_response_minutes, resolution_minutes, hours, created_at)
-         VALUES ($name, $fr, $res, $hours, $now)`,
+        `INSERT INTO accounts (name, first_response_minutes, resolution_minutes, hours, holidays, created_at)
+         VALUES ($name, $fr, $res, $hours, $holidays, $now)`,
         {
             name,
             fr: targets.first_response_minutes,
             res: targets.resolution_minutes,
             hours: targets.hours,
+            holidays: targets.holidays,
             now: ctx.now(),
         },
     );
@@ -140,15 +158,18 @@ export function updateAccount(ctx: Ctx, v: Viewer, p: P) {
         next.first_response_minutes = minutes(p.firstResponseMinutes);
     if (p.resolutionMinutes !== undefined) next.resolution_minutes = minutes(p.resolutionMinutes);
     if (p.hours !== undefined) next.hours = hours(p.hours);
+    if (p.holidays !== undefined) next.holidays = holidays(p.holidays);
     checkTargets(ctx, next);
     ctx.db.run(
-        "UPDATE accounts SET name = $name, first_response_minutes = $fr, resolution_minutes = $res, hours = $hours WHERE id = $id",
+        `UPDATE accounts SET name = $name, first_response_minutes = $fr, resolution_minutes = $res,
+           hours = $hours, holidays = $holidays WHERE id = $id`,
         {
             id: a.id,
             name: next.name,
             fr: next.first_response_minutes,
             res: next.resolution_minutes,
             hours: next.hours,
+            holidays: next.holidays,
         },
     );
     audit(ctx, actorOf(v), "account.updated", null, {

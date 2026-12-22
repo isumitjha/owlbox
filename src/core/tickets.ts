@@ -34,6 +34,8 @@ export interface AccountRow {
     first_response_minutes: number | null;
     resolution_minutes: number | null;
     hours: string | null;
+    /** Dates such as 2026-12-25, comma-separated, on which the business hours don't count. */
+    holidays: string | null;
     created_at: number;
 }
 
@@ -73,8 +75,10 @@ const MAX_TEXT = 40_000;
 /** Slack's message timestamps ("1733920000.000200") are seconds since 1970. */
 export const tsToMs = (ts: string) => Math.round(Number(ts) * 1000);
 
-export const accountHours = (a: { hours: string | null }): Hours | null =>
-    a.hours ? parseHours(a.hours) : null;
+export function accountHours(a: Pick<AccountRow, "hours" | "holidays">): Hours | null {
+    const h = a.hours ? parseHours(a.hours) : null;
+    return h && a.holidays ? { ...h, holidays: new Set(a.holidays.split(",")) } : h;
+}
 
 /** A deadline, or null when the hours can't hold it; the ticket is flagged, never lost. */
 function deadline(start: number, duration: number, hours: Hours | null): number | null {

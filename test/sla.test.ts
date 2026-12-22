@@ -3,7 +3,9 @@ import {
     addBusinessTime,
     businessTimeBetween,
     formatHours,
+    type Hours,
     HoursError,
+    parseHolidays,
     parseHours,
     zonedTime,
 } from "../src/core/sla.ts";
@@ -43,6 +45,20 @@ describe("business hours", () => {
             "Mon-Fri",
         ])
             expect(() => parseHours(bad), bad).toThrow(HoursError);
+    });
+
+    it("parse holidays as a sorted list of dates", () => {
+        expect(parseHolidays("")).toEqual([]);
+        expect(parseHolidays("2026-12-26, 2026-12-25\n2026-12-25")).toEqual([
+            "2026-12-25",
+            "2026-12-26",
+        ]);
+        for (const bad of ["2026-02-30", "25.12.2026", "2026-1-5", "tomorrow"])
+            expect(() => parseHolidays(bad), bad).toThrow(HoursError);
+        const days = Array.from({ length: 201 }, (_, i) =>
+            iso(Date.UTC(2026, 0, 1 + i)).slice(0, 10),
+        );
+        expect(() => parseHolidays(days.join(","))).toThrow("at most 200 holidays");
     });
 
     it("convert wall-clock times in a zone to instants, across DST changes", () => {
@@ -126,6 +142,34 @@ describe("deadlines", () => {
         expect(iso(addBusinessTime(utc("2026-06-13T12:00:00Z"), 60 * MIN, india))).toBe(
             "2026-06-15T05:00:00.000Z",
         );
+    });
+
+    it("skip holidays, which are dates in the account's time zone", () => {
+        const off = (spec: string) =>
+            ({ ...parseHours(spec), holidays: new Set(["2026-06-11"]) }) as Hours;
+        // Wednesday 16:30 Berlin plus 2 hours: 30 minutes today, none on Thursday, 90 on Friday.
+        const berlinOff = off("Mon-Fri 09:00-17:00 Europe/Berlin");
+        expect(iso(addBusinessTime(utc("2026-06-10T14:30:00Z"), 2 * H, berlinOff))).toBe(
+            "2026-06-12T08:30:00.000Z",
+        );
+        expect(
+            businessTimeBetween(
+                utc("2026-06-10T14:30:00Z"),
+                utc("2026-06-12T08:30:00Z"),
+                berlinOff,
+            ),
+        ).toBe(2 * H);
+        // In Tokyo, 11 June begins at 15:00 UTC on the 10th: Wednesday 16:00 plus 2 hours is
+        // Friday 10:00 there.
+        expect(
+            iso(
+                addBusinessTime(
+                    utc("2026-06-10T07:00:00Z"),
+                    2 * H,
+                    off("Mon-Fri 09:00-17:00 Asia/Tokyo"),
+                ),
+            ),
+        ).toBe("2026-06-12T01:00:00.000Z");
     });
 
     it("measure business time between two instants, the inverse of adding it", () => {
