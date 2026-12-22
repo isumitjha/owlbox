@@ -1,0 +1,49 @@
+# Self-hosting owlbox with Docker Compose.
+#
+# 1. Print the Slack app manifest for your address, create the app from it and install it:
+#      docker build -t owlbox . && docker run --rm -e OWLBOX_BASE_URL=https://support.example.com owlbox manifest
+#    Then put its tokens next to this file, readable by user ID 1000 (never commit them):
+#      slack-bot-token.txt   the Bot User OAuth Token (xoxb-...)
+#      slack-app-token.txt   an app-level token with connections:write (xapp-...)
+# 2. Set OWLBOX_BASE_URL below to the address people will use.
+# 3. docker compose up -d, then make yourself the first admin with a one-time link:
+#      docker compose exec owlbox node dist/bin.js create-login-link --slack-user U0123ABCD --yes
+#
+# Put a reverse proxy that serves HTTPS in front of port 8080. Slack never connects to this
+# server (Socket Mode), so it does not need to be reachable from the internet.
+services:
+  owlbox:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      OWLBOX_BASE_URL: https://support.example.com
+      SLACK_BOT_TOKEN_FILE: /run/secrets/slack-bot-token
+      SLACK_APP_TOKEN_FILE: /run/secrets/slack-app-token
+      # For Sign in with Slack, add SLACK_CLIENT_ID and SLACK_CLIENT_SECRET_FILE.
+      # For issues from tickets, add GITHUB_TOKEN_FILE and/or LINEAR_API_KEY_FILE.
+      # The reverse proxy sets X-Forwarded-For; without this every visitor shares its IP
+      # and its rate limits.
+      OWLBOX_TRUST_PROXY: "1"
+    secrets:
+      - slack-bot-token
+      - slack-app-token
+    volumes:
+      - owlbox-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+secrets:
+  slack-bot-token:
+    file: ./slack-bot-token.txt
+  slack-app-token:
+    file: ./slack-app-token.txt
+
+volumes:
+  owlbox-data:
