@@ -1,7 +1,10 @@
 // Response clocks: deadlines counted in business hours, in the account's own time zone.
 // No dependencies: the time zone rules come from the Intl data built into Node.
 
-/** When an account's clock runs: on these weekdays (0 = Sunday), between start and end. */
+/**
+ * When an account's clock runs: on these weekdays (0 = Sunday), between start and end. An end
+ * before the start is on the next day: the night belongs to the day it starts on.
+ */
 export interface Hours {
     timeZone: string;
     days: number[];
@@ -58,8 +61,8 @@ function dayList(text: string): number[] {
 }
 
 /**
- * Parses "Mon-Fri 09:00-17:00 Europe/Berlin". "24/7" and "" mean no business hours: the clock
- * always runs. Windows that cross midnight are not supported. Holidays are kept separately (see
+ * Parses "Mon-Fri 09:00-17:00 Europe/Berlin", or "Sun-Thu 22:00-06:00 UTC" for nights. "24/7" and
+ * "" mean no business hours: the clock always runs. Holidays are kept separately (see
  * parseHolidays).
  */
 export function parseHours(spec: string): Hours | null {
@@ -74,8 +77,9 @@ export function parseHours(spec: string): Hours | null {
         throw new HoursError(`${times} is not a range of times such as 09:00-17:00`);
     const start = clock(from);
     const end = clock(to);
-    if (end <= start)
-        throw new HoursError("the end of the day must be after its start (no overnight hours)");
+    if (start === 24 * 60) throw new HoursError("the hours must start before 24:00");
+    if (end === start)
+        throw new HoursError("the start and the end must differ (for whole days, 00:00-24:00)");
     if (!validTimeZone(timeZone))
         throw new HoursError(`${timeZone} is not a time zone such as Europe/Berlin`);
     return { timeZone, days: dayList(days), start, end };
@@ -176,7 +180,10 @@ function addDays(y: number, mo: number, d: number, days: number) {
     return { y: t.getUTCFullYear(), mo: t.getUTCMonth() + 1, d: t.getUTCDate() };
 }
 
-/** The business windows, in UTC instants, of each local day from the day `from` falls on. */
+/**
+ * The business windows, in UTC instants, of each local day from the day before the one `from`
+ * falls on (whose night may reach into it).
+ */
 function* windows(from: number, h: Hours): Generator<[number, number]> {
     const w = wall(from, h.timeZone);
     // A year of days without one business day means the hours are empty; stop rather than spin.
@@ -186,7 +193,8 @@ function* windows(from: number, h: Hours): Generator<[number, number]> {
         if (!h.days.includes(date.getUTCDay())) continue;
         if (h.holidays?.has(date.toISOString().slice(0, 10))) continue;
         const start = zonedTime(day.y, day.mo, day.d, h.start, h.timeZone);
-        const end = zonedTime(day.y, day.mo, day.d, h.end, h.timeZone);
+        const close = h.end > h.start ? day : addDays(day.y, day.mo, day.d, 1);
+        const end = zonedTime(close.y, close.mo, close.d, h.end, h.timeZone);
         if (end > from) yield [start, end];
     }
 }

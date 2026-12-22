@@ -36,8 +36,11 @@ describe("business hours", () => {
         expect(parseHours(formatHours(parseHours("Fri-Mon 10:00-14:00 UTC")))).toEqual(
             parseHours("Fri-Mon 10:00-14:00 UTC"),
         );
+        expect(parseHours("Sun-Thu 22:00-6:00 UTC")).toMatchObject({ start: 1320, end: 360 });
+        expect(formatHours(parseHours("Sun-Thu 22:00-6:00 UTC"))).toBe("Sun-Thu 22:00-06:00 UTC");
         for (const bad of [
-            "Mon-Fri 17:00-09:00 UTC",
+            "Mon-Fri 09:00-09:00 UTC",
+            "Mon-Fri 24:00-06:00 UTC",
             "Mon-Fri 09:00-17:00 Mars/Olympus",
             "Funday 09:00-17:00 UTC",
             "Mon-Fri 9-5 UTC",
@@ -144,6 +147,46 @@ describe("deadlines", () => {
         );
     });
 
+    it("run through the night when the hours end before they start", () => {
+        const nights = parseHours("Sun-Thu 22:00-06:00 UTC");
+        // Monday 23:00 plus 2 hours: Tuesday 01:00, the same night.
+        expect(iso(addBusinessTime(utc("2026-06-08T23:00:00Z"), 2 * H, nights))).toBe(
+            "2026-06-09T01:00:00.000Z",
+        );
+        // Tuesday 03:00 is still Monday's night: three hours to 06:00, the fourth from 22:00.
+        expect(iso(addBusinessTime(utc("2026-06-09T03:00:00Z"), 4 * H, nights))).toBe(
+            "2026-06-09T23:00:00.000Z",
+        );
+        // Thursday's night ends on Friday at 06:00; the next one starts on Sunday at 22:00.
+        expect(iso(addBusinessTime(utc("2026-06-12T07:00:00Z"), H, nights))).toBe(
+            "2026-06-14T23:00:00.000Z",
+        );
+        expect(
+            businessTimeBetween(utc("2026-06-08T20:00:00Z"), utc("2026-06-10T08:00:00Z"), nights),
+        ).toBe(16 * H);
+        // A holiday on Monday takes Monday's night, not the end of Sunday's.
+        const monday = { ...nights, holidays: new Set(["2026-06-08"]) } as Hours;
+        expect(iso(addBusinessTime(utc("2026-06-08T01:00:00Z"), H, monday))).toBe(
+            "2026-06-08T02:00:00.000Z",
+        );
+        expect(iso(addBusinessTime(utc("2026-06-08T21:00:00Z"), H, monday))).toBe(
+            "2026-06-09T23:00:00.000Z",
+        );
+        // Berlin moves to summer time during Saturday night, 28 to 29 March 2026: the night from
+        // 22:00 CET to 06:00 CEST is seven hours long.
+        const berlinNight = parseHours("Sat 22:00-06:00 Europe/Berlin");
+        expect(
+            businessTimeBetween(
+                utc("2026-03-28T12:00:00Z"),
+                utc("2026-03-29T12:00:00Z"),
+                berlinNight,
+            ),
+        ).toBe(7 * H);
+        expect(iso(addBusinessTime(utc("2026-03-28T21:00:00Z"), 7 * H, berlinNight))).toBe(
+            "2026-03-29T04:00:00.000Z",
+        );
+    });
+
     it("skip holidays, which are dates in the account's time zone", () => {
         const off = (spec: string) =>
             ({ ...parseHours(spec), holidays: new Set(["2026-06-11"]) }) as Hours;
@@ -178,9 +221,12 @@ describe("deadlines", () => {
         expect(
             businessTimeBetween(utc("2026-06-13T00:00:00Z"), utc("2026-06-14T23:00:00Z"), berlin),
         ).toBe(0);
+        const nights = parseHours("Mon-Fri 20:00-04:30 America/New_York");
         for (const minutes of [1, 59, 480, 481, 2400, 10_000]) {
             const end = addBusinessTime(start, minutes * MIN, berlin);
             expect(businessTimeBetween(start, end, berlin), String(minutes)).toBe(minutes * MIN);
+            const late = addBusinessTime(start, minutes * MIN, nights);
+            expect(businessTimeBetween(start, late, nights), String(minutes)).toBe(minutes * MIN);
         }
     });
 });
