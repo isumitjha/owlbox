@@ -71,6 +71,15 @@ const FILTERS: Param[] = [
     q("assignee", "string", "me, none, or a person's ID", { max: 20 }),
     q("breached", "boolean", "Only tickets that missed a first-response or resolution target"),
     q("q", "string", "Words in the title", { max: 200 }),
+    q(
+        "since",
+        "string",
+        "Only tickets created on or after this day (2026-11-01; inbox time zone)",
+        {
+            max: 10,
+        },
+    ),
+    q("until", "string", "Only tickets created on or before this day (2026-11-30)", { max: 10 }),
 ];
 const PAGE = [
     q("limit", "integer", "At most this many (default 50)", { min: 1, max: 200 }),

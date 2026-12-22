@@ -17,7 +17,7 @@ Running it yourself also suits Slack's rules. Since 29 May 2025, apps that are d
 - **Tickets from customer channels.** Mark a channel as a customer channel of an account. Each new top-level message from a customer becomes a ticket, and its thread is the conversation. Replies, edits and deletions follow it.
 - **Statuses and owners.** Open, pending and solved, changed by emoji in the channel (your people only), by buttons on the ticket's card in your internal channel, or in the inbox. A customer's reply opens a pending or solved ticket again. Assign tickets to people, or take one with 👀.
 - **Response clocks.** First-response and resolution targets per account, counted in its business hours and time zone, without its holidays (or around the clock). The resolution clock pauses while a ticket waits on the customer. One alert per missed target in your internal channel, and a daily digest there.
-- **A web inbox.** Filters by account, status, assignee and lateness; a ticket page that mirrors the Slack thread, with its clocks and its history; assign and solve; CSV export; an audit log of every change. Light and dark, works on a phone, no JavaScript.
+- **A web inbox.** Filters by account, status, assignee, lateness and the days tickets were created; a ticket page that mirrors the Slack thread, with its clocks and its history; assign and solve; CSV export; an audit log of every change. Light and dark, works on a phone, no JavaScript.
 - **Sign-in.** Sign in with Slack for people an admin added. A one-time link from the CLI for the first admin.
 - **Issues from tickets.** Create a GitHub or Linear issue from a ticket, with a preview of exactly what would be sent. Tokens come from the environment and are never stored.
 - **API first.** Every page uses the JSON API described in [`openapi.json`](openapi.json). The `owlbox` CLI and an MCP server for agents use the same operations, and every change can run as a dry run.
@@ -142,7 +142,7 @@ Reactions from customers (and guests) change nothing. Removing a reaction change
 
 People sign in with Slack (or a one-time link) and must have been added by an admin. **Agents** see every ticket, filter, export, assign, change statuses and create issues. **Admins** also manage accounts, customer channels, people and settings, and read the audit log. Deactivating someone signs them out everywhere, deletes their API tokens and unassigns their open tickets; owlbox always keeps at least one active admin.
 
-The CSV export (`/tickets.csv`, or `owlbox export-tickets`) follows the same filters. Cells that start with `=`, `+`, `-` or `@` get an apostrophe in front, and cells with a comma or semicolon are quoted, so a spreadsheet shows them instead of running them.
+The CSV export (`/tickets.csv`, or `owlbox export-tickets`) follows the same filters. `since` and `until` (*Created from* and *to* in the inbox) keep the tickets created on those days and the days between, counted in the inbox's time zone, so a month's tickets are `owlbox export-tickets --status all --since 2026-11-01 --until 2026-11-30 > november.csv`. Cells that start with `=`, `+`, `-` or `@` get an apostrophe in front, and cells with a comma or semicolon are quoted, so a spreadsheet shows them instead of running them.
 
 ## Issues in GitHub and Linear
 

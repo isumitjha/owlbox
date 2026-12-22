@@ -8,6 +8,7 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 
 - Holidays per account (`holidays`, such as `2026-12-25, 2026-12-26`): dates in the account's time zone on which its business hours don't count. Databases from 0.1.0 get the new column the first time owlbox opens them.
 - Business hours can run through the night, such as `Sun-Thu 22:00-06:00 America/New_York`: an end before the start is on the next day, and the night belongs to the day it starts on.
+- `since` and `until` filter the inbox, `listTickets` and the CSV export by the day tickets were created, such as a month, in the inbox's time zone.
 
 ## [0.1.0]
 

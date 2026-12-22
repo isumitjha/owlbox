@@ -176,7 +176,7 @@ export class Web {
         if (path === "/" || path === "/tickets.csv") {
             const q = v.url.searchParams;
             const filters: Record<string, string> = {};
-            for (const k of ["account", "status", "assignee", "breached", "q"]) {
+            for (const k of ["account", "status", "assignee", "breached", "q", "since", "until"]) {
                 const val = q.get(k);
                 if (val) filters[k] = val;
             }

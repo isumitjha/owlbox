@@ -284,6 +284,8 @@ export function inboxPage(c: Chrome, d: InboxData): string {
             ${d.users.filter((u) => u.active).map((u) => html`<option value="${u.id}" ${selected(assignee === String(u.id))}>${u.name}</option>`)}
         </select></label>
         <label>Search <input type="search" name="q" value="${f.q ?? ""}" maxlength="200"></label>
+        <label>Created from <input type="date" name="since" value="${f.since ?? ""}"></label>
+        <label>to <input type="date" name="until" value="${f.until ?? ""}"></label>
         <label class="check"><input type="checkbox" name="breached" value="true" ${f.breached === "true" ? new Html("checked") : ""}> Late only</label>
         <button type="submit">Filter</button>
     </form>`;
