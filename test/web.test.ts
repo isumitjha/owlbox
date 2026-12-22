@@ -343,6 +343,47 @@ describe("the inbox", () => {
         expect(await titles("?q=beta")).toEqual(["Beta one"]);
         expect((await b.get("/?status=bogus")).status).toBe(400);
     });
+
+    it("filters tickets by the day they were created, in the inbox's time zone", async () => {
+        const w = await world();
+        await w.call(OPERATOR, "updateSettings", { timeZone: "America/New_York" });
+        // The clock reads Wednesday 10 June 2026, 08:00 UTC: 04:00 in New York.
+        const HOUR = 60 * 60_000;
+        for (const [text, at, n] of [
+            ["Tuesday night", w.now.ms - 5 * HOUR, 1],
+            ["Wednesday", w.now.ms, 2],
+            ["Thursday", w.now.ms + 24 * HOUR, 3],
+        ] as const)
+            await w.send(message({ channel: ACME, user: "UCUST0001", text, ts: tsAt(at, n) }));
+        const titles = async (params: Record<string, string>) =>
+            (await w.call(w.agent, "listTickets", { status: "all", ...params })).data.tickets.map(
+                (t: { title: string }) => t.title,
+            );
+        expect(await titles({ since: "2026-06-10" })).toEqual(["Thursday", "Wednesday"]);
+        expect(await titles({ until: "2026-06-09" })).toEqual(["Tuesday night"]);
+        expect(await titles({ since: "2026-06-10", until: "2026-06-10" })).toEqual(["Wednesday"]);
+        for (const bad of [{ since: "2026-06-31" }, { until: "10/06/2026" }])
+            expect((await w.call(w.agent, "listTickets", bad)).status).toBe(400);
+        const backwards = await w.call(w.agent, "listTickets", {
+            since: "2026-06-11",
+            until: "2026-06-10",
+        });
+        expect(backwards.data.error).toBe("until must not be before since");
+        const csv = (await w.call(w.agent, "exportTickets", { status: "all", since: "2026-06-11" }))
+            .data.csv as string;
+        expect(csv.trim().split("\r\n")).toHaveLength(2);
+        expect(csv).toContain("Thursday");
+        const b = new Browser(w.app);
+        await signIn(b, w, "UAGENT001");
+        await b.get("/?status=all&since=2026-06-10&until=2026-06-10");
+        expect(b.lastHtml).toContain('name="since" value="2026-06-10"');
+        expect(b.lastHtml).toContain(
+            'href="/tickets.csv?status=all&amp;since=2026-06-10&amp;until=2026-06-10"',
+        );
+        const file = await (await b.get("/tickets.csv?status=all&until=2026-06-09")).text();
+        expect(file).toContain("Tuesday night");
+        expect(file).not.toContain("Wednesday");
+    });
 });
 
 describe("Sign in with Slack", () => {

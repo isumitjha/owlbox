@@ -70,7 +70,7 @@ label.check { display: flex; gap: .4rem; align-items: center; font-weight: 400; 
 input[type=text], input[type=search], select {
   width: 100%; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .4rem .55rem;
 }
-.filters input[type=search], .filters select { width: auto; min-width: 9rem; }
+.filters input[type=search], .filters input[type=date], .filters select { width: auto; min-width: 9rem; }
 button, .button { font: inherit; background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 6px; padding: .4rem .85rem; cursor: pointer; text-decoration: none; display: inline-block; }
 button.secondary { background: var(--fg); color: var(--bg); }
 button.quiet { background: none; color: var(--accent); padding: 0; text-decoration: underline; }

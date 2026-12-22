@@ -13,6 +13,7 @@ import {
     type P,
     requireUser,
     SYSTEM,
+    timeZone,
     type Viewer,
 } from "./context.ts";
 import { names } from "./people.ts";
@@ -23,6 +24,7 @@ import {
     HoursError,
     MINUTE,
     parseHours,
+    zonedTime,
 } from "./sla.ts";
 
 export const STATUSES = ["open", "pending", "solved"] as const;
@@ -409,6 +411,16 @@ function listed(ctx: Ctx, id: number): ListedRow | null {
     return ctx.db.get<ListedRow>(`${LIST_SQL} WHERE t.id = $id`, { id }) ?? null;
 }
 
+/** The start of a day such as 2026-11-30, `days` later, in the inbox's time zone. */
+function dayStart(ctx: Ctx, field: string, value: unknown, days: number): number {
+    const text = String(value);
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+    const [y, mo, d] = m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [0, 0, 0];
+    if (m === null || new Date(Date.UTC(y, mo - 1, d)).toISOString().slice(0, 10) !== text)
+        throw badRequest(`${field} must be a date such as 2026-11-30`);
+    return zonedTime(y, mo, d + days, 0, timeZone(ctx));
+}
+
 function filters(ctx: Ctx, v: Viewer, p: P) {
     const where: string[] = [];
     const params: Record<string, string | number> = {};
@@ -440,6 +452,18 @@ function filters(ctx: Ctx, v: Viewer, p: P) {
     if (typeof p.q === "string" && p.q.trim() !== "") {
         where.push("t.title LIKE $q ESCAPE '\\'");
         params.q = `%${p.q.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    }
+    const since = p.since === undefined ? null : dayStart(ctx, "since", p.since, 0);
+    const until = p.until === undefined ? null : dayStart(ctx, "until", p.until, 1);
+    if (since !== null && until !== null && until <= since)
+        throw badRequest("until must not be before since");
+    if (since !== null) {
+        where.push("t.created_at >= $since");
+        params.since = since;
+    }
+    if (until !== null) {
+        where.push("t.created_at < $until");
+        params.until = until;
     }
     return { sql: where.length ? ` WHERE ${where.join(" AND ")}` : "", params };
 }
