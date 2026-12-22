@@ -102,6 +102,21 @@ describe("response clocks", () => {
         expect(shown.resolution).toMatchObject({ breached: false, pausedWithMinutesLeft: null });
     });
 
+    it("skip the account's holidays", async () => {
+        const w = await world();
+        await w.call(OPERATOR, "updateAccount", {
+            account: w.acme,
+            hours: "Mon-Fri 09:00-17:00 Europe/Berlin",
+            holidays: "2026-06-11",
+            resolutionMinutes: 480,
+        });
+        // Wednesday 10:00 Berlin: seven hours today and, with Thursday off, the eighth on Friday.
+        await w.send(message({ channel: ACME, user: "UCUST0001", text: "Q", ts: tsAt(w.now.ms) }));
+        expect(new Date(tickets(w)[0].resolution_due).toISOString()).toBe(
+            "2026-06-12T08:00:00.000Z",
+        );
+    });
+
     it("stop the first-response clock when a ticket is solved without a reply", async () => {
         const w = await world();
         await w.send(
@@ -115,6 +130,29 @@ describe("response clocks", () => {
         await w.call(w.agent, "updateTicket", { ticket: 1, status: "solved" });
         w.now.ms += 3 * 60 * MIN;
         expect(sweep(w.app.ctx)).toEqual({ first: 0, resolution: 0 });
+    });
+});
+
+describe("holidays", () => {
+    it("are dates, kept sorted, and need business hours", async () => {
+        const w = await world();
+        const set = (params: Record<string, unknown>) =>
+            w.call(w.admin, "updateAccount", { account: w.acme, ...params });
+        const r = await set({
+            hours: "Mon-Fri 09:00-17:00 Europe/Berlin",
+            holidays: "2026-12-26, 2026-12-25 2026-12-25",
+        });
+        expect(r.data.account.holidays).toEqual(["2026-12-25", "2026-12-26"]);
+        expect((await set({ holidays: "2026-13-01" })).status).toBe(400);
+        const always = await set({ hours: "24/7" });
+        expect(always.status).toBe(400);
+        expect(always.data.error).toBe("holidays need business hours: a 24/7 clock never stops");
+        const gamma = { name: "Gamma", holidays: "2026-12-25" };
+        expect((await w.call(w.admin, "createAccount", gamma)).status).toBe(400);
+        expect((await set({ hours: "24/7", holidays: "" })).data.account).toMatchObject({
+            hours: "24/7",
+            holidays: [],
+        });
     });
 });
 

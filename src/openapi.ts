@@ -99,6 +99,7 @@ const SCHEMAS: Record<string, Schema> = {
         firstResponseMinutes: nullable(int),
         resolutionMinutes: nullable(int),
         hours: str,
+        holidays: { type: "array", items: { type: "string", format: "date" } },
         channels: int,
         openTickets: int,
         createdAt: time,

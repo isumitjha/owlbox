@@ -754,6 +754,11 @@
                                         "type": "string",
                                         "maxLength": 100,
                                         "description": "Business hours such as \"Mon-Fri 09:00-17:00 Europe/Berlin\", or 24/7"
+                                    },
+                                    "holidays": {
+                                        "type": "string",
+                                        "maxLength": 4000,
+                                        "description": "Dates such as 2026-12-25, separated by commas, on which business hours don't count; empty for none"
                                     }
                                 },
                                 "required": ["name"]
@@ -869,6 +874,11 @@
                                         "type": "string",
                                         "maxLength": 100,
                                         "description": "Business hours such as \"Mon-Fri 09:00-17:00 Europe/Berlin\", or 24/7"
+                                    },
+                                    "holidays": {
+                                        "type": "string",
+                                        "maxLength": 4000,
+                                        "description": "Dates such as 2026-12-25, separated by commas, on which business hours don't count; empty for none"
                                     }
                                 },
                                 "required": []
@@ -2523,6 +2533,13 @@
                     "hours": {
                         "type": "string"
                     },
+                    "holidays": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
                     "channels": {
                         "type": "integer"
                     },
@@ -2540,6 +2557,7 @@
                     "firstResponseMinutes",
                     "resolutionMinutes",
                     "hours",
+                    "holidays",
                     "channels",
                     "openTickets",
                     "createdAt"

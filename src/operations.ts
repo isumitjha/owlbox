@@ -88,6 +88,12 @@ const ACCOUNT_FIELDS = [
     b("hours", "string", 'Business hours such as "Mon-Fri 09:00-17:00 Europe/Berlin", or 24/7', {
         max: 100,
     }),
+    b(
+        "holidays",
+        "string",
+        "Dates such as 2026-12-25, separated by commas, on which business hours don't count; empty for none",
+        { max: 4_000 },
+    ),
 ];
 const ROLE = { enum: ["admin", "agent"] };
 

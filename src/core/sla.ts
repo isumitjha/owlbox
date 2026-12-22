@@ -8,6 +8,8 @@ export interface Hours {
     /** Minutes after local midnight. */
     start: number;
     end: number;
+    /** Local dates (YYYY-MM-DD) on which the clock does not run. */
+    holidays?: ReadonlySet<string>;
 }
 
 const DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
@@ -57,7 +59,8 @@ function dayList(text: string): number[] {
 
 /**
  * Parses "Mon-Fri 09:00-17:00 Europe/Berlin". "24/7" and "" mean no business hours: the clock
- * always runs. Windows that cross midnight are not supported; holidays are not known.
+ * always runs. Windows that cross midnight are not supported. Holidays are kept separately (see
+ * parseHolidays).
  */
 export function parseHours(spec: string): Hours | null {
     const text = spec.trim();
@@ -76,6 +79,25 @@ export function parseHours(spec: string): Hours | null {
     if (!validTimeZone(timeZone))
         throw new HoursError(`${timeZone} is not a time zone such as Europe/Berlin`);
     return { timeZone, days: dayList(days), start, end };
+}
+
+const MAX_HOLIDAYS = 200;
+
+/**
+ * Parses dates such as "2026-12-25, 2026-12-26" (commas, spaces or line breaks between them) into
+ * a sorted list without repeats. An empty text is no holidays.
+ */
+export function parseHolidays(text: string): string[] {
+    const dates = new Set<string>();
+    for (const date of text.split(/[\s,]+/).filter(Boolean)) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+        const t = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : null;
+        if (t === null || t.toISOString().slice(0, 10) !== date)
+            throw new HoursError(`${date} is not a date such as 2026-12-25`);
+        dates.add(date);
+    }
+    if (dates.size > MAX_HOLIDAYS) throw new HoursError(`at most ${MAX_HOLIDAYS} holidays`);
+    return [...dates].sort();
 }
 
 const hhmm = (m: number) =>
@@ -160,8 +182,9 @@ function* windows(from: number, h: Hours): Generator<[number, number]> {
     // A year of days without one business day means the hours are empty; stop rather than spin.
     for (let i = -1; i < 400; i++) {
         const day = addDays(w.y, w.mo, w.d, i);
-        const weekday = new Date(Date.UTC(day.y, day.mo - 1, day.d)).getUTCDay();
-        if (!h.days.includes(weekday)) continue;
+        const date = new Date(Date.UTC(day.y, day.mo - 1, day.d));
+        if (!h.days.includes(date.getUTCDay())) continue;
+        if (h.holidays?.has(date.toISOString().slice(0, 10))) continue;
         const start = zonedTime(day.y, day.mo, day.d, h.start, h.timeZone);
         const end = zonedTime(day.y, day.mo, day.d, h.end, h.timeZone);
         if (end > from) yield [start, end];

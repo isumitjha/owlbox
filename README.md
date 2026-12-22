@@ -16,7 +16,7 @@ Running it yourself also suits Slack's rules. Since 29 May 2025, apps that are d
 
 - **Tickets from customer channels.** Mark a channel as a customer channel of an account. Each new top-level message from a customer becomes a ticket, and its thread is the conversation. Replies, edits and deletions follow it.
 - **Statuses and owners.** Open, pending and solved, changed by emoji in the channel (your people only), by buttons on the ticket's card in your internal channel, or in the inbox. A customer's reply opens a pending or solved ticket again. Assign tickets to people, or take one with 👀.
-- **Response clocks.** First-response and resolution targets per account, counted in its business hours and time zone (or around the clock). The resolution clock pauses while a ticket waits on the customer. One alert per missed target in your internal channel, and a daily digest there.
+- **Response clocks.** First-response and resolution targets per account, counted in its business hours and time zone, without its holidays (or around the clock). The resolution clock pauses while a ticket waits on the customer. One alert per missed target in your internal channel, and a daily digest there.
 - **A web inbox.** Filters by account, status, assignee and lateness; a ticket page that mirrors the Slack thread, with its clocks and its history; assign and solve; CSV export; an audit log of every change. Light and dark, works on a phone, no JavaScript.
 - **Sign-in.** Sign in with Slack for people an admin added. A one-time link from the CLI for the first admin.
 - **Issues from tickets.** Create a GitHub or Linear issue from a ticket, with a preview of exactly what would be sent. Tokens come from the environment and are never stored.
@@ -132,7 +132,8 @@ Reactions from customers (and guests) change nothing. Removing a reaction change
 
 - *First response* is met by the first reply in the thread from your own people. It stops if the ticket is solved without a reply.
 - *Resolution* runs while the ticket is open, pauses (keeping the time that was left) while it is pending or solved, and continues when it opens again.
-- Business hours look like `Mon-Fri 09:00-17:00 Europe/Berlin` (any IANA time zone; ranges such as `Sun-Thu` or lists such as `Mon,Wed,Fri`), or `24/7`. Daylight saving changes are handled by the time zone rules built into Node.js. Holidays and hours that cross midnight are not supported yet.
+- Business hours look like `Mon-Fri 09:00-17:00 Europe/Berlin` (any IANA time zone; ranges such as `Sun-Thu` or lists such as `Mon,Wed,Fri`), or `24/7`. Daylight saving changes are handled by the time zone rules built into Node.js. Hours that cross midnight are not supported yet.
+- Holidays are dates on which an account's business hours don't count, such as `2026-12-24, 2026-12-25, 2026-12-26`, in its own time zone: `owlbox update-account --account 1 --holidays "2026-12-25, 2026-12-26" --yes`, or the account's form in **Settings**. List each year's dates (at most 200); an empty value removes them. They need business hours, since a `24/7` clock never stops. A clock that is running when a holiday is added keeps its deadline; deadlines worked out afterwards skip it.
 - Clocks start at the time of the Slack message. Changing an account's targets applies to new tickets. A target must fit into a year of the account's business hours (owlbox refuses one that doesn't); should a ticket's deadline still not fit, the ticket is created without it and its history says why.
 
 **Alerts.** A sweep every few seconds marks tickets whose clock ran out and queues one alert for each missed target, in the same transaction, so each alert is queued once, even across restarts. Alerts, cards and the digest are posted at least once: if Slack posted one but its answer was lost, owlbox looks for it in the channel's recent messages before trying again, so a duplicate is unlikely but possible. Their text is written when they are posted, from the ticket as it is then. A first reply that comes late is recorded as late without an alert. The digest is queued once a day at the configured time and time zone: open, pending and late counts, yesterday's new and solved tickets, counts per account and the oldest unassigned tickets.
@@ -221,7 +222,7 @@ owlbox aims at the part of Pylon that teams supporting customers in Slack use ev
 |---|---|
 | Tickets from Slack Connect channels | Yes, from customers' top-level messages; the thread is the conversation |
 | Statuses and assignees | Yes: open, pending, solved; by emoji, card buttons or the inbox |
-| SLAs and breach alerts | Yes: first response and resolution per account, business hours and time zones; no holidays |
+| SLAs and breach alerts | Yes: first response and resolution per account, business hours, holidays and time zones |
 | Daily digest | Yes, to one internal channel |
 | Web inbox | Yes, with filters, CSV export and an audit log |
 | Replying to customers from the inbox | No: reply in Slack |
@@ -247,11 +248,11 @@ npm ci
 npm run check   # lint, typecheck, tests and build
 ```
 
-The tests drive the request handler and the event handler directly, with a fake Slack that answers in Slack's documented shapes and no network: tickets only from customers' top-level messages, guests and Enterprise workspaces, replies, edits and deletions, emoji and buttons only from your own people, retried events handled once, business-hours maths across time zones and daylight saving changes, clocks that pause and resume, one alert per missed target, the digest, refusal of shared alert channels, permissions in the inbox, CSRF, sign-in links and Sign in with Slack (other organisations, forged state and nonce), escaping of Slack text and names, CSV formulas, tokens kept out of logs and the database, GitHub and Linear issues (dry runs, private repositories only), the CLI, the MCP server, Socket Mode acknowledgements and reconnects, and backups.
+The tests drive the request handler and the event handler directly, with a fake Slack that answers in Slack's documented shapes and no network: tickets only from customers' top-level messages, guests and Enterprise workspaces, replies, edits and deletions, emoji and buttons only from your own people, retried events handled once, business-hours maths across time zones, daylight saving changes and holidays, clocks that pause and resume, one alert per missed target, the digest, refusal of shared alert channels, permissions in the inbox, CSRF, sign-in links and Sign in with Slack (other organisations, forged state and nonce), escaping of Slack text and names, CSV formulas, tokens kept out of logs and the database, GitHub and Linear issues (dry runs, private repositories only), the CLI, the MCP server, Socket Mode acknowledgements and reconnects, and backups.
 
 ## Roadmap
 
-Next: run it against a real workspace and a real Slack Connect channel, fetch thread history after a disconnect, holidays in business hours, replying from the inbox, reports, and a site with screenshots.
+Next: run it against a real workspace and a real Slack Connect channel, fetch thread history after a disconnect, replying from the inbox, reports, and a site with screenshots.
 
 ## License
 

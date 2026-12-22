@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS accounts (
     first_response_minutes INTEGER,
     resolution_minutes INTEGER,
     hours TEXT,
+    -- Dates such as 2026-12-25, comma-separated, when the business hours don't count.
+    holidays TEXT,
     created_at INTEGER NOT NULL
 );
 -- Slack channels whose new top-level messages from customers become tickets.
@@ -170,6 +172,13 @@ export class Db {
         this.sql.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
         if (path !== ":memory:") this.sql.exec("PRAGMA journal_mode = WAL;");
         this.sql.exec(SCHEMA);
+        // Databases made before accounts had holidays get the column here.
+        if (
+            !this.all<{ name: string }>("PRAGMA table_info(accounts)").some(
+                (c) => c.name === "holidays",
+            )
+        )
+            this.sql.exec("ALTER TABLE accounts ADD COLUMN holidays TEXT");
         const app = this.get<{ value: string }>("SELECT value FROM meta WHERE key = 'app'");
         if (app === undefined) {
             this.run("INSERT INTO meta (key, value) VALUES ('app', $app), ('schema', '1')", {
