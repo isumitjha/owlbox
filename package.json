@@ -1,6 +1,6 @@
 {
     "name": "owlbox",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "private": true,
     "description": "Self-hosted support desk for customer Slack Connect channels: tickets, owners, response clocks and a web inbox",
     "license": "AGPL-3.0-only",
