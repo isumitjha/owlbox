@@ -4,6 +4,8 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.2.0]
+
 ### Added
 
 - Holidays per account (`holidays`, such as `2026-12-25, 2026-12-26`): dates in the account's time zone on which its business hours don't count. Databases from 0.1.0 get the new column the first time owlbox opens them.
